@@ -1,0 +1,104 @@
+---
+title: "Assignment"
+output: html_document
+date: "2025-10-06"
+---
+
+```{r}
+# Download from the assignment repo
+url_counts <- "https://raw.githubusercontent.com/ghazkha/Assessment4/main/gene_expression.tsv"
+```
+
+ 
+```{r}
+# Read table; make gene IDs the row names 
+# The RNA-seq count matrix was imported using read.table() with tab as the delimiter (sep="\t"). Since the first column contained gene identifiers, it was set as row names. The redundant first column was then excluded, leaving only the expression counts for the three samples.
+ge <- read.table("gene_expression.tsv", header = TRUE, sep = "\t", stringsAsFactors = FALSE)
+row.names(ge) <- ge[,1]
+ge <- ge[ , -1]
+```
+Answer: The first six gene entries were displayed in a table, showing their raw expression counts across all three samples.
+```{r}
+# Show first six genes  
+head(ge, 6)
+```
+
+```{r}
+# Add mean across samples 
+# A new column was created using rowMeans(ge) to calculate the average expression across the three samples. This was added as ge$mean_expr.
+ge$mean_expr <- rowMeans(ge)
+head(ge, 6)
+```
+Answer: The first six genes are now presented with an additional column that records the mean expression value for each gene across the samples.
+```{r}
+# List the 10 genes with highest mean
+#The dataset was sorted in descending order based on the mean_expr column using order(-ge$mean_expr). The top 10 rows were then extracted.
+head(ge[order(-ge$mean_expr), , drop=FALSE], 10)
+```
+Answer: A table was produced listing the top 10 most highly expressed genes along with their mean expression levels, highlighting which genes are expressed at the greatest levels in the dataset.
+```{r}
+# Number of genes with mean < 10
+#A logical condition ge$mean_expr < 10 was applied to flag low-expressed genes, and sum() was used to count how many met this condition.
+sum(ge$mean_expr < 10)
+```
+Answer: The total number of genes with an average expression under 10 was reported, representing the group of genes expressed at very low levels.
+```{r}
+#A histogram was generated from the mean_expr column using hist(). The x-axis represents the mean expression values, and the y-axis shows the frequency of genes at each range.
+hist(log10(ge$mean_expr + 1), main = "Distribution of Mean Gene Expression (log 10)", xlab = "Mean Expression", ylab = "Frequency", col = "brown", border = "white", breaks = 20)
+```
+Answer: The histogram illustrates the distribution of mean expression levels across all genes, revealing whether most genes fall into lower, moderate, or higher expression ranges.
+```{r}
+# Q6: column names
+#The tree growth dataset was imported with read.csv(). The function names(gd) was used to extract the column names.
+url_growth <- "https://raw.githubusercontent.com/ghazkha/Assessment4/main/growth_data.csv"
+download.file(url_growth, destfile = "growth_data.csv", quiet = TRUE)
+gd <- read.csv("growth_data.csv", stringsAsFactors = FALSE)   
+```
+
+```{r}
+# Inspect column names
+#The mean and standard deviation of circumference values were calculated by site using tapply() for the 2005 and 2020 measurements.
+names(gd)
+```
+
+```{r}
+# Q7: mean & sd at start (2005) and end (2020) by site
+#The mean and standard deviation of circumference values were calculated by site using tapply() for the 2005 and 2020 measurements.
+with(gd, tapply(Circumf_2005_cm, Site, function(x) c(mean=mean(x), sd=sd(x))))
+with(gd, tapply(Circumf_2020_cm, Site, function(x) c(mean=mean(x), sd=sd(x))))
+```
+
+```{r}
+# Q8: Boxplots of start vs end circumference
+#Two separate boxplot() calls were used to plot circumference values by site for the years 2005 and 2020.
+boxplot(Circumf_2005_cm ~ Site, data=gd,
+        ylab="Tree circumference (cm)", main="Start (2005) by site")
+boxplot(Circumf_2020_cm ~ Site, data=gd,
+        ylab="Tree circumference (cm)", main="End (2020) by site")
+```
+Answer: Two boxplots were generated:
+
+2005 – displays baseline circumference distributions by site.
+
+2020 – displays circumference distributions at the end of the 15-year study.
+```{r}
+# Q9: Mean growth over the last 10 years (2010–2020) at each site
+#Growth over 10 years was computed as:
+gd$growth_10y <- gd$Circumf_2020_cm - gd$Circumf_2010_cm
+#The average growth per site was then calculated using tapply().
+gd$growth_10y <- gd$Circumf_2020_cm - gd$Circumf_2010_cm
+with(gd, tapply(growth_10y, Site, mean))
+```
+Answer: The mean growth (cm) from 2010 to 2020 was reported for each site, showing the average increase in tree circumference during the final decade of the study.
+```{r}
+# Q10: t-test comparing 10-year growth across sites
+#A two-sample t-test (t.test(growth_10y ~ Site, data=gd)) was applied to compare mean 10-year growth between control and treatment sites.
+t.test(growth_10y ~Site,data=gd)
+```
+Answer: The analysis provided a t-statistic and p-value:
+
+If p < 0.05 → the growth difference between the two sites is statistically significant.
+
+If p ≥ 0.05 → the difference is not statistically significant.
+
+This result indicates whether the treatment site experienced a measurable effect on tree growth relative to the control site.
