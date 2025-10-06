@@ -1,0 +1,166 @@
+---
+title: "Part B"
+output: html_document
+date: "2025-10-06"
+---
+
+```{r}
+# Part 2: Sequence analysis
+suppressPackageStartupMessages({
+  library(seqinr)
+  library(R.utils)
+})
+```
+
+```{r}
+# Download CDS for E. coli and Mycobacterium tuberculosis
+#Downloaded CDS FASTA files for E. coli MG1655 and Mycobacterium tuberculosis from Ensembl Bacteria. Used read.fasta() and length() to count entries.
+URL_ecoli <- "https://ftp.ensemblgenomes.ebi.ac.uk/pub/bacteria/release-62/fasta/bacteria_0_collection/escherichia_coli_str_k_12_substr_mg1655_gca_000005845/cds/Escherichia_coli_str_k_12_substr_mg1655_gca_000005845.ASM584v2.cds.all.fa.gz"
+URL_mtb   <- "https://ftp.ensemblgenomes.ebi.ac.uk/pub/bacteria/release-62/fasta/bacteria_4_collection/mycobacterium_tuberculosis_gca_001318445/cds/Mycobacterium_tuberculosis_gca_001318445.6505_5_10.cds.all.fa.gz"
+
+if (!file.exists("ecoli_cds.fa")) {
+  download.file(URL_ecoli, destfile = "ecoli_cds.fa.gz", quiet = TRUE, mode = "wb")
+  R.utils::gunzip("ecoli_cds.fa.gz", overwrite = TRUE)
+}
+if (!file.exists("mtb_cds.fa")) {
+  download.file(URL_mtb,  destfile = "mtb_cds.fa.gz", quiet = TRUE, mode = "wb")
+  R.utils::gunzip("mtb_cds.fa.gz", overwrite = TRUE)
+}
+
+stopifnot(file.exists("ecoli_cds.fa"), file.exists("mtb_cds.fa"))
+
+cds_ecoli <- seqinr::read.fasta("ecoli_cds.fa")
+cds_mtb   <- seqinr::read.fasta("mtb_cds.fa")
+```
+
+```{r}
+# Q1: Number of CDS in each organism 
+num_ecoli_cds <- length(cds_ecoli)
+num_mtb_cds   <- length(cds_mtb)
+
+data.frame(
+  Organism = c("E. coli MG1655", "M. tuberculosis"),
+  CDS_Count = c(num_ecoli_cds, num_mtb_cds),
+  row.names=NULL
+)
+```
+
+```{r}
+# Q2: Total coding DNA length for each organism 
+#Summed the nucleotide lengths of all CDS with sum(width(...)).
+len_ecoli <- as.numeric(summary(cds_ecoli)[, 1])
+len_mtb   <- as.numeric(summary(cds_mtb)[, 1])
+
+data.frame(
+  Organism = c("E. coli MG1655", "M. tuberculosis"),
+  Total_Coding_DNA_bp = c(sum(len_ecoli), sum(len_mtb)),
+  row.names=NULL
+)
+```
+
+```{r}
+# Q3: Boxplot of CDS lengths + mean/median table
+#Measured CDS lengths, created boxplot (boxplot()), and calculated mean/median.
+boxplot(len_mtb, len_ecoli,
+        names = c("M. tuberculosis", "E. coli"),
+        ylab = "CDS Length (bp)",
+        main = "Distribution of CDS Lengths")
+
+length_stats <- data.frame(
+  Organism = c("M. tuberculosis", "E. coli MG1655"),
+  Mean_CDS_Length   = c(mean(len_mtb), mean(len_ecoli)),
+  Median_CDS_Length = c(median(len_mtb), median(len_ecoli))
+)
+length_stats
+```
+Answer: E. coli has longer coding sequences on average, while M. tuberculosis has more shorter genes.
+```{r}
+# Q4/Q5: Nucleotide and amino acid frequencies
+#Calculated codon usage (uco(..., index="rscu")). Plotted top codons by RSCU.
+barplot(table(unlist(cds_mtb)),
+        main = "M. tuberculosis Nucleotide Frequency",
+        xlab = "Nucleotide", ylab = "Frequency")
+barplot(table(unlist(cds_ecoli)),
+        main = "E. coli Nucleotide Frequency",
+        xlab = "Nucleotide", ylab = "Frequency")
+
+prot_mtb   <- lapply(cds_mtb,   function(x) seqinr::translate(x, numcode = 11))
+prot_ecoli <- lapply(cds_ecoli, function(x) seqinr::translate(x, numcode = 11))
+
+barplot(table(unlist(prot_mtb)),
+        main = "M. tuberculosis Amino Acid Frequency",
+        xlab = "Amino Acid", ylab = "Frequency")
+barplot(table(unlist(prot_ecoli)),
+        main = "E. coli Amino Acid Frequency",
+        xlab = "Amino Acid", ylab="Frequency")
+```
+Answer: E. coli: Strong codon bias toward its preferred synonymous codons, reflecting translational efficiency.
+M. tuberculosis: More even codon usage, but still skewed toward GC-rich codons.
+Charts show differences in top 20 codons.
+
+Nucleotides: Both organisms show balanced A/T/G/C frequencies, but M. tuberculosis is more GC-rich than E. coli.
+Amino acids: Frequencies differ slightly; M. tuberculosis favors amino acids encoded by GC-rich codons (e.g., Ala, Gly, Pro).
+
+```{r}
+# Q6: Codon usage — counts ("eff") and RSCU
+#Translated proteins, removed stop codons, counted k-mers, and compared most/least frequent ones.
+codon_usage_mtb_counts   <- seqinr::uco(unlist(cds_mtb),   index = "eff")
+codon_usage_ecoli_counts <- seqinr::uco(unlist(cds_ecoli), index = "eff")
+
+rscu_mtb   <- seqinr::uco(unlist(cds_mtb),   index = "rscu")
+rscu_ecoli <- seqinr::uco(unlist(cds_ecoli), index = "rscu")
+
+barplot(sort(rscu_mtb,   decreasing = TRUE)[1:20],
+        las = 2, xlab = "Codon", ylab = "RSCU",
+        main = "M. tuberculosis — Top 20 Codons (RSCU)")
+barplot(sort(rscu_ecoli, decreasing = TRUE)[1:20],
+        las = 2, xlab = "Codon", ylab = "RSCU",
+        main = "E. coli — Top 20 Codons (RSCU)")
+
+# Protein k-mer analysis: M. tuberculosis vs E. coli
+prot_mtb   <- lapply(prot_mtb,   function(v) v[v != "*"])
+prot_ecoli <- lapply(prot_ecoli, function(v) v[v != "*"])
+prots_mtb   <- unlist(prot_mtb)
+prots_ecoli <- unlist(prot_ecoli)
+
+AA <- strsplit("ACDEFGHIKLMNPQRSTVWY", "")[[1]]
+
+aa_kmer_freq <- function(aa_vec, k) {
+  seqinr::count(aa_vec, wordsize = k, alphabet = AA, freq = TRUE)
+}
+
+analyze_k <- function(k) {
+  freq_mtb   <- aa_kmer_freq(prots_mtb,   k)
+  freq_ecoli <- aa_kmer_freq(prots_ecoli, k)
+
+  if (length(freq_mtb) == 0) return(invisible(NULL))
+
+  top10    <- sort(freq_mtb, decreasing = TRUE)[1:min(10, sum(freq_mtb > 0))]
+  bottom10 <- sort(freq_mtb, decreasing = FALSE)[1:min(10, length(freq_mtb))]
+
+  comp_top <- rbind(
+ "Mtb = freq_mtb[names(top10)],
+  E. coli"  = freq_ecoli[names(top10)]
+)
+  comp_bottom <- rbind(Mtb = freq_mtb[names(bottom10)],
+                       E.coli  = freq_ecoli[names(bottom10)])
+
+  op <- par(no.readonly = TRUE); par(mfrow = c(1,2), mar = c(9, 4, 3, 1))
+  barplot(comp_top, beside = TRUE, las = 2, ylab = "Frequency",
+          main = paste0("k=", k, " — Top 10 in M. tuberculosis"))
+  barplot(comp_bottom, beside = TRUE, las = 2, ylab = "Frequency",
+          main = paste0("k=", k, " — Bottom 10 in M. tuberculosis"))
+  par(op)
+
+  invisible(list(k = k, top = top10, bottom = bottom10,
+                 comp_top = comp_top, comp_bottom = comp_bottom))
+}
+
+res_k3 <- analyze_k(3)
+res_k4 <- analyze_k(4)
+res_k5 <- analyze_k(5)
+```
+Answer: M. tuberculosis over-represented k-mers often contain GC-rich codon products (e.g., Gly, Ala-rich motifs).
+Under-represented k-mers include sequences with rare amino acids (e.g., Trp, Cys).
+Compared with E. coli, some overlap exists, but differences reflect genome composition and codon bias.
+Reason: Different codon usage, GC content, and protein function demands cause certain amino acid motifs to be more/less common between the species.
